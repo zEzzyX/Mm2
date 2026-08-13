@@ -1,0 +1,507 @@
+--====================================================--
+--                   EZZY_TROLL MM2                   --
+--====================================================--
+
+local CoreGui = game:GetService("CoreGui")
+local TweenService = game:GetService("TweenService")
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local HttpService = game:GetService("HttpService")
+local LocalPlayer = Players.LocalPlayer
+
+-- Clean up previous instances if executed multiple times
+if CoreGui:FindFirstChild("EzzyTrollUI") then
+    CoreGui.EzzyTrollUI:Destroy()
+end
+
+-- Color Palette Setup (Black & Blue Theme)
+local BG_COLOR = Color3.fromRGB(10, 10, 12)       -- Pure Black
+local PANEL_COLOR = Color3.fromRGB(18, 18, 22)    -- Dark Charcoal
+local BLUE_ACCENT = Color3.fromRGB(0, 150, 255)   -- Electric Blue
+
+-- ScreenGui Setup
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "EzzyTrollUI"
+ScreenGui.ResetOnSpawn = false
+ScreenGui.Parent = CoreGui
+
+--------------------------------------------------------
+-- 💾 KEY SYSTEM LOGIC (10-HOUR SAVED EXPIRY)
+--------------------------------------------------------
+local SERVICE_ID = "29582" -- Platoboost Service ID
+local fileName = "EzzyTroll_SavedKey.json"
+local EXPIRATION_TIME = 10 * 3600 -- 10 hours in seconds
+
+local function verifyPlatoboostKey(userKey)
+    if not userKey or userKey == "" then return false end
+    userKey = userKey:gsub("%s+", "") -- Clean whitespace
+    
+    ----------------------------------------------------
+    -- 🔓 HARDCODED KEY BYPASS
+    ----------------------------------------------------
+    if userKey == "Ezzy_Key2" then
+        return true
+    end
+    ----------------------------------------------------
+
+    local hwid = game:GetService("RbxAnalyticsService"):GetClientId()
+    local url = "https://api.platoboost.com/v1/public/whitelist/" .. SERVICE_ID .. "?key=" .. userKey .. "&hwid=" .. hwid
+
+    local success, response = pcall(function()
+        return game:HttpGet(url)
+    end)
+
+    if success then
+        local decodeSuccess, data = pcall(function() return HttpService:JSONDecode(response) end)
+        if decodeSuccess and data and data.valid == true then
+            return true
+        end
+    end
+    return false
+end
+
+-- Function to save key with current unix timestamp
+local function saveKeyData(userKey)
+    if writefile then
+        local keyData = {
+            Key = userKey,
+            SavedAt = os.time()
+        }
+        pcall(function()
+            writefile(fileName, HttpService:JSONEncode(keyData))
+        end)
+    end
+end
+
+-- Function to load and validate saved key with 10h timer
+local function checkSavedKey()
+    if isfile and readfile and isfile(fileName) then
+        local success, result = pcall(function()
+            return HttpService:JSONDecode(readfile(fileName))
+        end)
+        
+        if success and result and result.Key and result.SavedAt then
+            local currentTime = os.time()
+            local elapsedTime = currentTime - result.SavedAt
+            
+            -- Check if key is younger than 10 hours
+            if elapsedTime < EXPIRATION_TIME then
+                -- Re-verify key validity or bypass check
+                if verifyPlatoboostKey(result.Key) then
+                    return true
+                end
+            else
+                -- Expired locally (older than 10 hours): delete file to force re-entry
+                pcall(function() 
+                    if delfile then 
+                        delfile(fileName) 
+                    end 
+                end)
+            end
+        end
+    end
+    return false
+end
+
+--------------------------------------------------------
+-- 🔑 KEY SYSTEM GUI
+--------------------------------------------------------
+local KeyFrame = Instance.new("Frame")
+KeyFrame.Name = "KeyFrame"
+KeyFrame.Size = UDim2.new(0, 320, 0, 200)
+KeyFrame.Position = UDim2.new(0.5, -160, 0.5, -100)
+KeyFrame.BackgroundColor3 = BG_COLOR
+KeyFrame.BorderSizePixel = 0
+KeyFrame.Parent = ScreenGui
+
+local KeyCorner = Instance.new("UICorner")
+KeyCorner.CornerRadius = UDim.new(0, 10)
+KeyCorner.Parent = KeyFrame
+
+local KeyStroke = Instance.new("UIStroke")
+KeyStroke.Color = BLUE_ACCENT
+KeyStroke.Thickness = 1.5
+KeyStroke.Parent = KeyFrame
+
+local KeyTitle = Instance.new("TextLabel")
+KeyTitle.Size = UDim2.new(1, 0, 0, 40)
+KeyTitle.BackgroundTransparency = 1
+KeyTitle.Text = "Ezzy_Troll | Key System"
+KeyTitle.TextColor3 = Color3.fromRGB(255, 255, 255)
+KeyTitle.TextSize = 18
+KeyTitle.Font = Enum.Font.Garamond
+KeyTitle.Parent = KeyFrame
+
+local KeyInput = Instance.new("TextBox")
+KeyInput.Size = UDim2.new(0.85, 0, 0, 35)
+KeyInput.Position = UDim2.new(0.075, 0, 0.28, 0)
+KeyInput.BackgroundColor3 = PANEL_COLOR
+KeyInput.PlaceholderText = "Enter Key Here..."
+KeyInput.Text = ""
+KeyInput.TextColor3 = Color3.fromRGB(255, 255, 255)
+KeyInput.TextSize = 14
+KeyInput.Font = Enum.Font.SourceSans
+KeyInput.Parent = KeyFrame
+
+local KeyInputCorner = Instance.new("UICorner")
+KeyInputCorner.CornerRadius = UDim.new(0, 6)
+KeyInputCorner.Parent = KeyInput
+
+local KeyInputStroke = Instance.new("UIStroke")
+KeyInputStroke.Color = Color3.fromRGB(40, 40, 50)
+KeyInputStroke.Thickness = 1
+KeyInputStroke.Parent = KeyInput
+
+-- Submit Button
+local SubmitBtn = Instance.new("TextButton")
+SubmitBtn.Size = UDim2.new(0, 115, 0, 35)
+SubmitBtn.Position = UDim2.new(0.075, 0, 0.55, 0)
+SubmitBtn.BackgroundColor3 = BLUE_ACCENT
+SubmitBtn.Text = "Submit"
+SubmitBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+SubmitBtn.Font = Enum.Font.SourceSansBold
+SubmitBtn.TextSize = 14
+SubmitBtn.Parent = KeyFrame
+
+local SubmitCorner = Instance.new("UICorner")
+SubmitCorner.CornerRadius = UDim.new(0, 6)
+SubmitCorner.Parent = SubmitBtn
+
+-- Discord Button
+local DiscordBtn = Instance.new("TextButton")
+DiscordBtn.Size = UDim2.new(0, 125, 0, 35)
+DiscordBtn.Position = UDim2.new(0.51, 0, 0.55, 0)
+DiscordBtn.BackgroundColor3 = BLUE_ACCENT
+DiscordBtn.Text = "Discord Server"
+DiscordBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+DiscordBtn.Font = Enum.Font.SourceSansBold
+DiscordBtn.TextSize = 12
+DiscordBtn.Parent = KeyFrame
+
+local DiscordCorner = Instance.new("UICorner")
+DiscordCorner.CornerRadius = UDim.new(0, 6)
+DiscordCorner.Parent = DiscordBtn
+
+local KeyStatus = Instance.new("TextLabel")
+KeyStatus.Size = UDim2.new(1, 0, 0, 20)
+KeyStatus.Position = UDim2.new(0, 0, 0.82, 0)
+KeyStatus.BackgroundTransparency = 1
+KeyStatus.Text = ""
+KeyStatus.TextColor3 = Color3.fromRGB(255, 85, 85)
+KeyStatus.TextSize = 12
+KeyStatus.Font = Enum.Font.SourceSans
+KeyStatus.Parent = KeyFrame
+
+--------------------------------------------------------
+-- 🖥️ MAIN GUI SETUP
+--------------------------------------------------------
+local MainFrame = Instance.new("Frame")
+MainFrame.Name = "MainFrame"
+MainFrame.Size = UDim2.new(0, 380, 0, 270)
+MainFrame.Position = UDim2.new(0.5, -190, 0.5, -135)
+MainFrame.BackgroundColor3 = BG_COLOR
+MainFrame.BorderSizePixel = 0
+MainFrame.Visible = false
+MainFrame.ClipsDescendants = true
+MainFrame.Parent = ScreenGui
+
+local MainCorner = Instance.new("UICorner")
+MainCorner.CornerRadius = UDim.new(0, 10)
+MainCorner.Parent = MainFrame
+
+local MainStroke = Instance.new("UIStroke")
+MainStroke.Color = BLUE_ACCENT
+MainStroke.Thickness = 1.5
+MainStroke.Parent = MainFrame
+
+-- Title Header
+local MainTitle = Instance.new("TextLabel")
+MainTitle.Size = UDim2.new(1, 0, 0, 35)
+MainTitle.BackgroundColor3 = PANEL_COLOR
+MainTitle.Text = "  Ezzy_Troll | MM2 Hub"
+MainTitle.TextColor3 = Color3.fromRGB(255, 255, 255)
+MainTitle.TextXAlignment = Enum.TextXAlignment.Left
+MainTitle.TextSize = 16
+MainTitle.Font = Enum.Font.Garamond
+MainTitle.Parent = MainFrame
+
+local TitleCorner = Instance.new("UICorner")
+TitleCorner.CornerRadius = UDim.new(0, 10)
+TitleCorner.Parent = MainTitle
+
+-- Tab Header
+local TabLabel = Instance.new("TextLabel")
+TabLabel.Size = UDim2.new(1, -20, 0, 25)
+TabLabel.Position = UDim2.new(0, 10, 0, 40)
+TabLabel.BackgroundTransparency = 1
+TabLabel.Text = "[ MAIN FEATURES ]"
+TabLabel.TextColor3 = BLUE_ACCENT
+TabLabel.TextXAlignment = Enum.TextXAlignment.Left
+TabLabel.TextSize = 12
+TabLabel.Font = Enum.Font.SourceSansBold
+TabLabel.Parent = MainFrame
+
+--------------------------------------------------------
+-- 📦 OPEN / CLOSE BUTTON ("E") - CUBE STYLE
+--------------------------------------------------------
+local OpenButton = Instance.new("TextButton")
+OpenButton.Name = "OpenButton"
+OpenButton.Size = UDim2.new(0, 45, 0, 45)
+OpenButton.Position = UDim2.new(0, 15, 0.5, -22)
+OpenButton.BackgroundColor3 = BG_COLOR
+OpenButton.Text = "E"
+OpenButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+OpenButton.TextSize = 22
+OpenButton.Font = Enum.Font.Garamond
+OpenButton.Visible = false
+OpenButton.Parent = ScreenGui
+
+local OpenCorner = Instance.new("UICorner")
+OpenCorner.CornerRadius = UDim.new(0, 8) 
+OpenCorner.Parent = OpenButton
+
+local OpenStroke = Instance.new("UIStroke")
+OpenStroke.Color = BLUE_ACCENT
+OpenStroke.Thickness = 2
+OpenStroke.Parent = OpenButton
+
+--------------------------------------------------------
+-- ✨ ANIMATIONS
+--------------------------------------------------------
+local isOpen = false
+local animating = false
+
+local function animateGUI(open)
+    if animating then return end
+    animating = true
+
+    local tweenInfo = TweenInfo.new(0.35, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+    
+    if open then
+        MainFrame.Visible = true
+        MainFrame.Size = UDim2.new(0, 0, 0, 0)
+        MainFrame.Position = UDim2.new(0.5, 0, 0.5, 0)
+        
+        local tween = TweenService:Create(MainFrame, tweenInfo, {
+            Size = UDim2.new(0, 380, 0, 270),
+            Position = UDim2.new(0.5, -190, 0.5, -135)
+        })
+        tween:Play()
+        tween.Completed:Wait()
+        isOpen = true
+    else
+        local tween = TweenService:Create(MainFrame, TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+            Size = UDim2.new(0, 0, 0, 0),
+            Position = UDim2.new(0.5, 0, 0.5, 0)
+        })
+        tween:Play()
+        tween.Completed:Wait()
+        MainFrame.Visible = false
+        isOpen = false
+    end
+    
+    animating = false
+end
+
+OpenButton.MouseButton1Click:Connect(function()
+    animateGUI(not isOpen)
+end)
+
+--------------------------------------------------------
+-- 🎯 MM2 FEATURES
+--------------------------------------------------------
+
+-- Feature 1: Improved Fling Murderer
+local FlingBtn = Instance.new("TextButton")
+FlingBtn.Size = UDim2.new(0.9, 0, 0, 35)
+FlingBtn.Position = UDim2.new(0.05, 0, 0.28, 0)
+FlingBtn.BackgroundColor3 = BLUE_ACCENT
+FlingBtn.Text = "💥 Fling Murderer"
+FlingBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+FlingBtn.TextSize = 14
+FlingBtn.Font = Enum.Font.SourceSansBold
+FlingBtn.Parent = MainFrame
+
+local FlingCorner = Instance.new("UICorner")
+FlingCorner.CornerRadius = UDim.new(0, 6)
+FlingCorner.Parent = FlingBtn
+
+FlingBtn.MouseButton1Click:Connect(function()
+    local murderer = nil
+    for _, player in pairs(Players:GetPlayers()) do
+        if player ~= LocalPlayer and player.Character then
+            if player.Character:FindFirstChild("Knife") or (player.Backpack and player.Backpack:FindFirstChild("Knife")) then
+                murderer = player
+                break
+            end
+        end
+    end
+
+    if murderer and murderer.Character and murderer.Character:FindFirstChild("HumanoidRootPart") then
+        local myChar = LocalPlayer.Character
+        local targetChar = murderer.Character
+        
+        if myChar and myChar:FindFirstChild("HumanoidRootPart") then
+            local myHRP = myChar.HumanoidRootPart
+            local targetHRP = targetChar.HumanoidRootPart
+            local oldPos = myHRP.CFrame
+            
+            local vel = Instance.new("BodyVelocity")
+            vel.Velocity = Vector3.new(999999, 999999, 999999)
+            vel.MaxForce = Vector3.new(math.huge, math.huge, math.huge)
+            vel.Parent = myHRP
+
+            for _, part in pairs(myChar:GetChildren()) do
+                if part:IsA("BasePart") then
+                    part.CanCollide = false
+                end
+            end
+
+            local connection
+            connection = RunService.Heartbeat:Connect(function()
+                if targetHRP and myHRP then
+                    myHRP.CFrame = targetHRP.CFrame * CFrame.Angles(math.rad(math.random(0,360)), math.rad(math.random(0,360)), math.rad(math.random(0,360)))
+                end
+            end)
+
+            task.wait(1.5)
+            
+            connection:Disconnect()
+            vel:Destroy()
+            
+            myHRP.CFrame = oldPos
+            myHRP.Velocity = Vector3.new(0, 0, 0)
+            myHRP.RotVelocity = Vector3.new(0, 0, 0)
+        end
+    end
+end)
+
+-- Feature 2: Grab Dropped Gun
+local GunBtn = Instance.new("TextButton")
+GunBtn.Size = UDim2.new(0.9, 0, 0, 35)
+GunBtn.Position = UDim2.new(0.05, 0, 0.45, 0)
+GunBtn.BackgroundColor3 = BLUE_ACCENT
+GunBtn.Text = "🔫 Grab Dropped Gun"
+GunBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+GunBtn.TextSize = 14
+GunBtn.Font = Enum.Font.SourceSansBold
+GunBtn.Parent = MainFrame
+
+local GunCorner = Instance.new("UICorner")
+GunCorner.CornerRadius = UDim.new(0, 6)
+GunCorner.Parent = GunBtn
+
+GunBtn.MouseButton1Click:Connect(function()
+    local gunDrop = workspace:FindFirstChild("GunDrop") or workspace:FindFirstChild("GunDrop", true)
+    
+    if gunDrop and LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart") then
+        local oldCFrame = LocalPlayer.Character.HumanoidRootPart.CFrame
+        LocalPlayer.Character.HumanoidRootPart.CFrame = gunDrop.CFrame
+        task.wait(0.2)
+        LocalPlayer.Character.HumanoidRootPart.CFrame = oldCFrame
+    end
+end)
+
+-- Feature 3: Highlight ESP
+local EspBtn = Instance.new("TextButton")
+EspBtn.Size = UDim2.new(0.9, 0, 0, 35)
+EspBtn.Position = UDim2.new(0.05, 0, 0.62, 0)
+EspBtn.BackgroundColor3 = BLUE_ACCENT
+EspBtn.Text = "👁️ Toggle ESP (Roles)"
+EspBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+EspBtn.TextSize = 14
+EspBtn.Font = Enum.Font.SourceSansBold
+EspBtn.Parent = MainFrame
+
+local EspCorner = Instance.new("UICorner")
+EspCorner.CornerRadius = UDim.new(0, 6)
+EspCorner.Parent = EspBtn
+
+local espEnabled = false
+EspBtn.MouseButton1Click:Connect(function()
+    espEnabled = not espEnabled
+    EspBtn.Text = espEnabled and "👁️ Toggle ESP (ON)" or "👁️ Toggle ESP (OFF)"
+    
+    if not espEnabled then
+        for _, plr in pairs(Players:GetPlayers()) do
+            if plr.Character and plr.Character:FindFirstChild("EzzyESP") then
+                plr.Character.EzzyESP:Destroy()
+            end
+        end
+    end
+end)
+
+RunService.RenderStepped:Connect(function()
+    if not espEnabled then return end
+    
+    for _, plr in pairs(Players:GetPlayers()) do
+        if plr ~= LocalPlayer and plr.Character then
+            local highlight = plr.Character:FindFirstChild("EzzyESP") or Instance.new("Highlight")
+            highlight.Name = "EzzyESP"
+            highlight.Parent = plr.Character
+            highlight.FillTransparency = 0.5
+            highlight.OutlineTransparency = 0
+            
+            local isMurderer = plr.Character:FindFirstChild("Knife") or (plr.Backpack and plr.Backpack:FindFirstChild("Knife"))
+            local isSheriff = plr.Character:FindFirstChild("Gun") or (plr.Backpack and plr.Backpack:FindFirstChild("Gun"))
+            
+            if isMurderer then
+                highlight.FillColor = Color3.fromRGB(255, 0, 0)
+                highlight.OutlineColor = Color3.fromRGB(255, 0, 0)
+            elseif isSheriff then
+                highlight.FillColor = Color3.fromRGB(0, 150, 255)
+                highlight.OutlineColor = Color3.fromRGB(0, 150, 255)
+            else
+                highlight.FillColor = Color3.fromRGB(0, 255, 120)
+                highlight.OutlineColor = Color3.fromRGB(0, 255, 120)
+            end
+        end
+    end
+end)
+
+--------------------------------------------------------
+-- 🔒 KEY VALIDATION & STARTUP CHECK
+--------------------------------------------------------
+local function unlockGUI()
+    KeyFrame:Destroy()
+    OpenButton.Visible = true
+    animateGUI(true)
+end
+
+-- Check saved key with 10-hour limit on startup
+if checkSavedKey() then
+    unlockGUI()
+end
+
+SubmitBtn.MouseButton1Click:Connect(function()
+    KeyStatus.TextColor3 = Color3.fromRGB(255, 255, 255)
+    KeyStatus.Text = "Checking key..."
+    
+    local keyText = KeyInput.Text
+    if verifyPlatoboostKey(keyText) then
+        KeyStatus.TextColor3 = Color3.fromRGB(85, 255, 127)
+        KeyStatus.Text = "Access Granted! Saved for 10h..."
+        
+        -- Save key with current timestamp to start the 10h timer
+        saveKeyData(keyText)
+        
+        task.wait(0.5)
+        unlockGUI()
+    else
+        KeyStatus.TextColor3 = Color3.fromRGB(255, 85, 85)
+        KeyStatus.Text = "Invalid Key!"
+    end
+end)
+
+DiscordBtn.MouseButton1Click:Connect(function()
+    local discordLink = "https://discord.gg/4M9v8mkVe"
+    
+    if setclipboard then
+        setclipboard(discordLink)
+        KeyStatus.TextColor3 = Color3.fromRGB(85, 170, 255)
+        KeyStatus.Text = "Discord Link Copied to Clipboard!"
+    else
+        KeyStatus.TextColor3 = Color3.fromRGB(255, 170, 0)
+        KeyStatus.Text = "Link: discord.gg/4M9v8mkVe"
+    end
+end)
